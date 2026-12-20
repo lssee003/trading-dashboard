@@ -209,14 +209,14 @@ export const AI_STACK_DATA: AIStackLayer[] = [
   {
     layer: "L13",
     label: "FOUNDATION MODELS",
-    sublabel: "The AI brains — mostly private, a few public proxies",
+    sublabel: "The AI brains — Anthropic & SpaceX/xAI now listed; OpenAI still private",
     etf: "MAGS",
     companies: [
       { ticker: "META", name: "Meta Platforms", role: "Llama open-source models — largest open foundation model ecosystem" },
       { ticker: "GOOGL", name: "Alphabet / Google", role: "Gemini models — powers Search, YouTube, Cloud, Workspace (also L12)" },
       { ticker: "MSFT", name: "Microsoft", role: "Deeply integrated with OpenAI — Copilot across entire product suite (also L12)" },
       { ticker: "PRIVATE", name: "OpenAI", role: "GPT models — ChatGPT; filed confidentially for IPO Jun 2026, listing expected 2027" },
-      { ticker: "PRIVATE", name: "Anthropic", role: "Claude — public S-1 filed Oct 2026, IPO pending; AWS & Google backed" },
+      { ticker: "ANT", name: "Anthropic", role: "Claude models — IPO'd Nov 19 2026 on Nasdaq ($83 offer); AWS & Google backed" },
       { ticker: "SPCX", name: "SpaceX / xAI", role: "Grok models — Colossus supercomputer; IPO'd Jun 2026 on Nasdaq ($135 offer, $75B raise)" },
     ],
   },
