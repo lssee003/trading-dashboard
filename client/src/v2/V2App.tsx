@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { DashboardData } from "@shared/schema";
 import { AuraRing } from "./AuraRing";
 import { V2Context, Spinner, TAPE_H, type V2Ctx } from "./ui";
-import { SIG, MONO, SERIF, EASE, accentFor, ago, fmtDate, lsGet, lsSet } from "./tokens";
+import { SIG, MONO, SERIF, EASE, accentFor, asOf, fmtDate, lsGet, lsSet } from "./tokens";
 import MonitorV2, { Tape } from "./MonitorV2";
 import EPScanV2 from "./EPScanV2";
 import RelativeStrengthV2 from "./RelativeStrengthV2";
@@ -160,8 +160,8 @@ export function V2App({ onPageChange }: { onPageChange?: (p: V2Page) => void }) 
   const Page = PAGES[page];
   const needsDash = page === "monitor";
   const pageLabel = NAV.find((n) => n[0] === page)?.[1];
-  const updatedLabel = dash ? "Live snapshot · " + ago(dash.lastUpdated) : isError ? "Feed unreachable" : "Connecting";
-  const dataStamp = dash ? `Live snapshot · ${fmtDate(dash.lastUpdated)}` : "Connecting to data…";
+  const updatedLabel = dash ? "Updated " + asOf(dash.lastUpdated) : isError ? "Feed unreachable" : "Connecting";
+  const dataStamp = dash ? `Updated ${asOf(dash.lastUpdated)} · fetched ${fmtDate(dash.lastUpdated)}` : "Connecting to data…";
   const statusColor = dash ? SIG.up.c : SIG.mid.c;
 
   return (

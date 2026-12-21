@@ -103,6 +103,31 @@ export function ago(ts: string): string {
   return Math.floor(h / 24) + "d ago";
 }
 
+/**
+ * What a snapshot reflects, in New York time: "Friday's close", "yesterday's close", "Dec 12 close",
+ * or the fetch time when it was taken during the session. Weekends roll back to Friday; holidays aren't modelled.
+ */
+export function asOf(ts: string): string {
+  const et = (d: Date) => {
+    const p = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric", hourCycle: "h23" }).formatToParts(d).map((x) => [x.type, x.value]));
+    return { day: Date.UTC(+p.year, +p.month - 1, +p.day), mins: +p.hour * 60 + +p.minute };
+  };
+  const t = new Date(ts), at = et(t), DAY = 864e5;
+  const wd = (d: number) => new Date(d).getUTCDay();
+  const weekday = wd(at.day) % 6 !== 0;
+  if (weekday && at.mins >= 570 && at.mins < 960) {
+    return t.toLocaleTimeString("en-US", { timeZone: "America/New_York", hour: "numeric", minute: "2-digit" }) + " ET";
+  }
+  let close = weekday && at.mins >= 960 ? at.day : at.day - DAY;
+  while (wd(close) % 6 === 0) close -= DAY;
+  const back = Math.round((et(new Date()).day - close) / DAY);
+  if (back === 0) return "today's close";
+  if (back === 1) return "yesterday's close";
+  const c = new Date(close);
+  if (back < 7) return c.toLocaleDateString("en-US", { weekday: "long", timeZone: "UTC" }) + "'s close";
+  return c.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" }) + " close";
+}
+
 export function fmtDate(ts: string): string {
   return new Date(ts).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 }

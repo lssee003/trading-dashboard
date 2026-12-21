@@ -31,6 +31,9 @@ const TRAPS: Record<number, string> = {
   5: "Minor beat", 6: "Quiet gap", 7: "Gap-and-fade history", 8: "Bearish market", 9: "Choppy personality",
 };
 
+/** Plain-English summary of what the agent does, for readers who don't know the method */
+const ABOUT = "An AI agent runs this scan every trading morning before the US open. It hunts for episodic pivots: stocks gapping up on news big enough to re-rate them. It first checks whether the market is friendly to these setups, then scores every gapper against nine criteria and nine known traps. Every number comes from a live source (TradingView, SEC filings, Yahoo), and each run lists its sources and any failed checks at the bottom.";
+
 const KILL_SIGNAL = "Kill signal: a close below the pre-market entry price carries a 62% historical reversal rate.";
 
 const OUTCOME_SIG: Record<string, Sig> = { PASS: SIG.up, PARTIAL: SIG.mid, FAIL: SIG.down };
@@ -72,6 +75,7 @@ export default function EPScanV2() {
         </span>}
         italic={env.word} after="EP environment"
       />
+      <p style={{ ...para, marginTop: -12 }}>{ABOUT}</p>
       <Scan scan={scan} env={env} />
     </div>
   );
@@ -100,10 +104,10 @@ function environment(scan: EpScan): Env {
       state: s50 == null || s200 == null ? "unknown" : below === 2 ? "fires" : below === 1 ? "close" : "clear", marks: [...pos(s50, -10, 10), ...pos(s200, -10, 10)], threshold: 0.5, dangerLeft: true },
   ];
   const unknown = checks.some((c) => c.state === "unknown");
-  const [word, sig, line] = m.trap8 ? ["Hostile", SIG.down, "Trap #8 fires. Every candidate drops one tier."]
+  const [word, sig, line] = m.trap8 ? ["Hostile", SIG.down, "The bearish-market trap (#8) fires, so every candidate drops one tier."]
     : unknown ? ["Unverified", null, "A market reading is missing, so the environment could not be judged."]
-    : checks.some((c) => c.state === "close") ? ["Mixed", SIG.mid, "Trap #8 is clear, but at least one condition is close to firing."]
-    : ["Conducive", SIG.up, "Trap #8 is clear on all three conditions."];
+    : checks.some((c) => c.state === "close") ? ["Mixed", SIG.mid, "The bearish-market trap (#8) is clear, but at least one condition is close to firing."]
+    : ["Conducive", SIG.up, "The bearish-market trap (#8) is clear on all three conditions."];
   return { word, sig, line, checks };
 }
 
