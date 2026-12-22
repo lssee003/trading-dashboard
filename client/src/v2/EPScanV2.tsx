@@ -31,8 +31,15 @@ const TRAPS: Record<number, string> = {
   5: "Minor beat", 6: "Quiet gap", 7: "Gap-and-fade history", 8: "Bearish market", 9: "Choppy personality",
 };
 
-/** Plain-English summary of what the agent does, for readers who don't know the method */
-const ABOUT = "An AI agent runs this scan every trading morning before the US open. It hunts for episodic pivots: stocks gapping up on news big enough to re-rate them. It first checks whether the market is friendly to these setups, then scores every gapper against eight criteria and nine known traps. The ninth, where the stock closes against its high, is only known after the open and is not part of this scan. Every number comes from a live source (TradingView, SEC filings, Yahoo), and each run lists its sources and any failed checks at the bottom.";
+/** The method, for readers who don't know it: term, explanation. Sits with the run notes at the foot of the page */
+const METHOD: [string, string][] = [
+  ["Looks for", "Episodic pivots: stocks gapping up on news big enough to re-rate them."],
+  ["Schedule", "An AI agent runs the scan every trading morning before the US open."],
+  ["Market first", "It checks whether the market is friendly to these setups. If not, every candidate drops one tier."],
+  ["Scoring", "Each gapper is scored on eight criteria and checked against nine known traps. A hard trap ends scoring."],
+  ["After the open", "The ninth criterion, where the stock closes against its high, is not part of this scan."],
+  ["Data", "Every number comes from a live source: TradingView, SEC filings or Yahoo. Each run lists its sources and any failed checks."],
+];
 
 const KILL_SIGNAL = "Kill signal: a close below the pre-market entry price carries a 62% historical reversal rate.";
 
@@ -75,10 +82,72 @@ export default function EPScanV2() {
         </span>}
         italic={env.word} after="EP environment"
       />
-      <p style={{ ...para, marginTop: -12 }}>{ABOUT}</p>
       <Scan scan={scan} env={env} />
     </div>
   );
+}
+
+/** Secondary text, closed until asked for */
+function Disclosure({ label, children }: { label: ReactNode; children: ReactNode }) {
+  return (
+    <details className="v2-disclosure">
+      <summary>{label}</summary>
+      <div style={{ padding: "6px 0 10px" }}>{children}</div>
+    </details>
+  );
+}
+
+/** Label column beside text, ruled between rows. A row without a label continues without a rule. */
+function Terms({ rows, labelW = 128 }: { rows: [string, string][]; labelW?: number }) {
+  const { mobile } = useV2();
+  return (
+    <dl style={{ margin: 0, maxWidth: 860 }}>
+      {rows.map(([term, text], i) => (
+        <div key={i} style={{ display: "grid", gridTemplateColumns: mobile ? "minmax(0,1fr)" : `${labelW}px minmax(0,1fr)`, gap: mobile ? 2 : 20, padding: term ? "10px 0" : "0 0 10px", borderTop: i && term ? `1px solid ${LINE}` : undefined }}>
+          {(term || !mobile) && <dt style={{ fontSize: 13, lineHeight: 1.6, fontWeight: 500, color: TEXT }}>{term}</dt>}
+          <dd style={{ ...para, fontSize: 13 }}>{text}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+/* ── Splitting the agent's prose ── */
+
+/** Sentences of a paragraph. Decimals, initials ("U.S.") and common abbreviations do not end one. */
+function sentences(text: string): string[] {
+  const out: string[] = [];
+  let from = 0;
+  for (const m of Array.from(text.matchAll(/[.!?]\)?\s+(?=[A-Z0-9$~])/g))) {
+    const end = m.index! + m[0].length;
+    if (/(?:\b[A-Z]|\b(?:vs|Inc|Corp|Co|Ltd|adj|approx))\.\s+$/.test(text.slice(from, end))) continue;
+    out.push(text.slice(from, end).trim());
+    from = end;
+  }
+  const rest = text.slice(from).trim();
+  return rest ? [...out, rest] : out;
+}
+
+/**
+ * The analysis as an opening statement plus rows labelled by ticker. A row starts where a sentence
+ * opens with a known ticker (or a short "Key risks:" style label). "It ..." and "But ..." sentences stay
+ * with the row above; anything else gets an unlabelled row, so text is never credited to the wrong name.
+ * Order and wording are the agent's own.
+ */
+function byName(text: string, tickers: string[]): { lead: string; rows: [string, string][] } {
+  const lead: string[] = [], rows: [string, string][] = [];
+  const known = new Set(tickers.filter((t) => t.length > 1));
+  for (const x of sentences(text)) {
+    const head = x.match(/^[A-Z][A-Z.]+(?:(?:, and |, | and )[A-Z][A-Z.]+)*(?![A-Za-z0-9])/)?.[0];
+    const names = head?.split(/, and |, | and /);
+    if (names?.every((n) => known.has(n))) { rows.push([names.join(", "), x]); continue; }
+    if (!rows.length) { lead.push(x); continue; }
+    const label = x.match(/^([A-Z][a-z]+(?: [a-z]+){0,5}): (.+)$/);
+    if (label) rows.push([label[1], label[2][0].toUpperCase() + label[2].slice(1)]);
+    else if (/^(It|Its|But)\b/.test(x) || !rows[rows.length - 1][0]) rows[rows.length - 1][1] += " " + x;
+    else rows.push(["", x]);
+  }
+  return { lead: lead.join(" "), rows };
 }
 
 /* ── 1. Environment ── */
@@ -135,9 +204,8 @@ function Environment({ scan, env }: { scan: EpScan; env: Env }) {
   return (
     <section aria-label="Market environment" style={{ ...PANEL, padding: mobile ? "16px 16px 14px" : "20px 24px", display: "grid", gridTemplateColumns: wide ? "minmax(0,1fr) minmax(0,1.25fr)" : "minmax(0,1fr)", gap: wide ? 44 : 20, alignItems: "start" }}>
       <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-        <span style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 14, fontWeight: 500, color: col }}><Dot color={col} glow={8} />{env.line}</span>
+        <span style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 15, fontWeight: 500, color: col }}><Dot color={col} glow={8} />{env.line}</span>
         <p style={para}>{scan.narrative.regime}</p>
-        {scan.market.notes && <p style={{ ...para, fontSize: 12.5, color: SOFT }}>{scan.market.notes}</p>}
       </div>
       <div role="table" aria-label="Trap 8 conditions" style={{ display: "flex", flexDirection: "column" }}>
         {env.checks.map((c, i) => {
@@ -198,6 +266,9 @@ function Verdict({ scan }: { scan: EpScan }) {
 }
 
 /* ── 3. Board ── */
+
+/** What a stock needs to reach the board */
+const SCREEN: [string, string][] = [["Gap", "> 4%"], ["PM volume", "> 50k"], ["Market cap", "< $10B"], ["Price", "> $5"], ["Or price $2 to $5 with PM dollar volume", "> $1M"]];
 
 interface Row { ticker: string; s?: EpScreenerRow; c?: EpCandidate; gap: number; vol: number; price: number }
 
@@ -320,8 +391,16 @@ function Board({ scan }: { scan: EpScan }) {
     <section aria-label="Board" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
       <div style={{ display: "flex", flexWrap: "wrap", alignItems: "baseline", justifyContent: "space-between", gap: "4px 16px" }}>
         <h2 style={{ margin: 0, fontFamily: SERIF, fontWeight: 400, fontSize: 30, color: TEXT }}>The board</h2>
-        <span style={{ fontSize: 12.5, color: MUTED }}>Screen: gap above 4%, pre-market volume above 50k, price above $5 (or $2 to $5 with $1M of pre-market dollar volume), cap under $10B. Select a row for the reasoning.</span>
+        <span style={{ fontSize: 12.5, color: SOFT }}>Select a row for the reasoning</span>
       </div>
+      <dl aria-label="Screen" style={{ display: "flex", flexWrap: "wrap", gap: "6px 28px", margin: 0 }}>
+        {SCREEN.map(([k, v]) => (
+          <div key={k} style={{ display: "flex", alignItems: "baseline", gap: 8 }}>
+            <dt style={{ fontSize: 12.5, color: SOFT }}>{k}</dt>
+            <dd style={{ ...mono, margin: 0, fontSize: 12.5, color: TEXT }}>{v}</dd>
+          </div>
+        ))}
+      </dl>
       <div style={{ borderRadius: 12, background: "rgba(4,8,16,.72)", border: "1px solid rgba(150,190,255,.12)", overflow: "hidden" }}>
         {mobile ? table : <HScroll>{table}</HScroll>}
       </div>
@@ -330,10 +409,14 @@ function Board({ scan }: { scan: EpScan }) {
         <Key swatch={{ background: "rgba(255,194,74,.24)", border: "1px solid rgba(255,194,74,.55)" }}>Partial</Key>
         <Key swatch={{ background: "rgba(150,190,255,.05)" }}>0, not met</Key>
         <Key swatch={{ border: "1px dashed rgba(255,194,74,.6)" }}>? unverified, scores 0</Key>
-        <Key swatch={{ border: "1px dashed rgba(89,216,255,.5)" }}>Close: scored after the open, not in this scan</Key>
-        <span>Neglect scores up to 2, Short up to 1.5, Volume up to 0.5 (premarket proxy), Theme up to 0.5, the rest up to 1. Pass needs {scan.pass_min ?? 5.4} of {scan.max_score}.</span>
+        <Key swatch={{ border: "1px dashed rgba(89,216,255,.5)" }}>Scored after the open</Key>
+        <span style={{ color: BODY }}>Pass: {scan.pass_min ?? 5.4} of {scan.max_score}</span>
       </div>
-      {scan.cross_check && <p style={{ ...para, fontSize: 12.5, color: SOFT, maxWidth: "110ch" }}><span style={{ color: TEXT }}>Screen cross-check. </span>{scan.cross_check}</p>}
+      <Disclosure label="Points per criterion">
+        <ul style={{ display: "flex", flexWrap: "wrap", gap: "6px 24px", margin: 0, padding: 0, listStyle: "none", fontSize: 12.5, color: BODY }}>
+          {CRIT.map(([id, , name, max]) => <li key={id}>{name}{max != null && <span style={{ ...mono, marginLeft: 8, color: TEXT }}>{max}</span>}</li>)}
+        </ul>
+      </Disclosure>
     </section>
   );
 }
@@ -406,42 +489,67 @@ function Detail({ r }: { r: Row; i: number }) {
 /* ── Page body ── */
 
 function Scan({ scan, env }: { scan: EpScan; env: Env }) {
-  const { mobile, contentW } = useV2();
-  const two = !mobile && contentW >= 1000;
-  const h: CSSProperties = { margin: 0, fontSize: 13, fontWeight: 500, color: TEXT };
   return (
     <>
       <Environment scan={scan} env={env} />
       <Verdict scan={scan} />
       <Board scan={scan} />
-
-      <section aria-label="Analysis" style={{ display: "grid", gridTemplateColumns: two ? "minmax(0,1.3fr) minmax(0,1fr)" : "minmax(0,1fr)", gap: two ? 48 : 22, paddingTop: 20, borderTop: `1px solid ${RULE}` }}>
-        <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-          <h3 style={h}>Why names qualified or failed</h3>
-          <p style={para}>{scan.narrative.analysis}</p>
-          {scan.narrative.lifecycle && <p style={{ ...para, fontSize: 12.5, color: SOFT }}>{scan.narrative.lifecycle}</p>}
-        </div>
-        <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-          <h3 style={h}>Run health</h3>
-          {scan.warnings.length ? scan.warnings.map((w, i) => (
-            <span key={i} style={{ display: "flex", alignItems: "flex-start", gap: 9, fontSize: 12.5, lineHeight: 1.5, color: BODY }}><Dot color={SIG.mid.c} glow={6} size={5} style={{ marginTop: 7 }} />{w}</span>
-          )) : (
-            <span style={{ display: "flex", alignItems: "center", gap: 9, fontSize: 12.5, color: BODY }}><Dot color={SIG.up.c} glow={6} size={5} />All checks passed and no command failed.</span>
-          )}
-          {scan.run.note && <span style={{ fontSize: 12, lineHeight: 1.5, color: MUTED }}>{scan.run.note}</span>}
-          <details style={{ marginTop: 6 }}>
-            <summary style={{ fontSize: 12.5, color: SOFT, cursor: "pointer" }}>Sources: {scan.sources.length} commands, run {scan.run.et_time} ET</summary>
-            <div style={{ display: "flex", flexDirection: "column", marginTop: 8 }}>
-              {scan.sources.map((s, i) => (
-                <div key={i} style={{ display: "flex", flexDirection: "column", gap: 1, padding: "7px 0", borderTop: `1px solid ${LINE}`, fontSize: 12, lineHeight: 1.5 }}>
-                  <span style={{ ...mono, color: BODY, overflowWrap: "anywhere" }}>{s.command}</span>
-                  <span style={{ color: SOFT, overflowWrap: "anywhere" }}>{s.source}{s.fetched_utc ? `, ${s.fetched_utc} UTC` : ""}{s.note ? `, ${s.note}` : ""}</span>
-                </div>
-              ))}
-            </div>
-          </details>
-        </div>
-      </section>
+      <Analysis scan={scan} />
     </>
+  );
+}
+
+const FAILED = /^command failed:\s*/i;
+
+function Analysis({ scan }: { scan: EpScan }) {
+  const { mobile, contentW } = useV2();
+  const two = !mobile && contentW >= 1000;
+  const h: CSSProperties = { margin: 0, fontFamily: SERIF, fontWeight: 400, fontSize: 24, lineHeight: 1.1, color: TEXT };
+  const { lead, rows } = byName(scan.narrative.analysis, [...scan.candidates, ...scan.screener].map((r) => r.ticker));
+  if (scan.narrative.lifecycle) rows.push(["Lifecycle", scan.narrative.lifecycle]);
+  const n = scan.warnings.length;
+  const notes: [string, string | null | undefined][] = [["Screen cross-check", scan.cross_check], ["Market notes", scan.market.notes], ["Run notes", scan.run.note]];
+  return (
+    <section aria-label="Analysis" style={{ display: "grid", gridTemplateColumns: two ? "minmax(0,1.7fr) minmax(0,1fr)" : "minmax(0,1fr)", gap: two ? 64 : 32, alignItems: "start", paddingTop: 24, borderTop: `1px solid ${RULE}` }}>
+      <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+        <h2 style={h}>Why names qualified or failed</h2>
+        {lead && <p style={{ ...para, fontSize: 15, color: TEXT }}>{lead}</p>}
+        <Terms rows={rows} />
+      </div>
+      <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+        <h2 style={h}>Run health</h2>
+        <span style={{ display: "flex", alignItems: "center", gap: 9, fontSize: 13, color: TEXT }}>
+          <Dot color={n ? SIG.mid.c : SIG.up.c} glow={6} size={5} />
+          {n ? `${n} ${n === 1 ? "warning" : "warnings"} on this run` : "All checks passed and no command failed"}
+        </span>
+        {n > 0 && (
+          <ul style={{ display: "flex", flexDirection: "column", gap: 8, margin: 0, padding: "0 0 4px 14px", listStyle: "none" }}>
+            {scan.warnings.map((w, i) => (
+              <li key={i} style={{ fontSize: 12.5, lineHeight: 1.5, color: BODY, overflowWrap: "anywhere" }}>
+                {FAILED.test(w) && <span style={{ color: SIG.mid.c }}>Command failed: </span>}{w.replace(FAILED, "")}
+              </li>
+            ))}
+          </ul>
+        )}
+        <div style={{ borderTop: `1px solid ${LINE}` }}>
+          <Disclosure label="How the scan works"><Terms rows={METHOD} labelW={96} /></Disclosure>
+          {notes.map(([label, text]) => text && (
+            <Disclosure key={label} label={label}>
+              <ul style={{ display: "flex", flexDirection: "column", gap: 6, margin: 0, padding: 0, listStyle: "none", fontSize: 12.5, lineHeight: 1.5, color: BODY }}>
+                {sentences(text).map((x, i) => <li key={i} style={{ overflowWrap: "anywhere" }}>{x}</li>)}
+              </ul>
+            </Disclosure>
+          ))}
+          <Disclosure label={`Sources (${scan.sources.length})`}>
+            {scan.sources.map((s, i) => (
+              <div key={i} style={{ display: "flex", flexDirection: "column", gap: 1, padding: "7px 0", borderTop: i ? `1px solid ${LINE}` : undefined, fontSize: 12, lineHeight: 1.5 }}>
+                <span style={{ ...mono, color: BODY, overflowWrap: "anywhere" }}>{s.command}</span>
+                <span style={{ color: SOFT, overflowWrap: "anywhere" }}>{s.source}{s.fetched_utc ? `, ${s.fetched_utc} UTC` : ""}{s.note ? `, ${s.note}` : ""}</span>
+              </div>
+            ))}
+          </Disclosure>
+        </div>
+      </div>
+    </section>
   );
 }

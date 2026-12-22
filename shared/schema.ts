@@ -273,6 +273,7 @@ export const EpScanSchema = z.object({
   watchlist: z.array(z.string()),
   failures: z.array(z.string()).optional(),
   max_score: z.number(),
+  pass_min: z.number().optional(), // points needed to pass; older scans omit it
   warnings: z.array(z.string()),
   published_utc: z.string(),
 });

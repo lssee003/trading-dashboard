@@ -21,7 +21,7 @@
 
 /* The classic glass theme forces a custom cursor on `.glass *`; v2 uses the OS one */
 .glass .v2-root, .glass .v2-root * { cursor: auto !important; }
-.glass .v2-root button, .glass .v2-root [data-click] { cursor: pointer !important; }
+.glass .v2-root button, .glass .v2-root [data-click], .glass .v2-root summary { cursor: pointer !important; }
 .glass .v2-root input { cursor: text !important; }
 .glass .v2-root [data-help] { cursor: help !important; }
 
@@ -160,3 +160,11 @@
 .fsw.narrow .fsw-bar{left:10px;right:10px;bottom:10px;gap:10px;padding:9px 11px}
 .fsw.narrow .fsw-stamp{font-size:18px;min-width:0}
 .fsw.narrow .fsw-ticks i{display:none}
+
+/* Secondary text that stays closed until asked for (EP scan) */
+.v2-disclosure > summary { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; font-size: 13px; color: #9fb0c6; cursor: pointer; list-style: none; transition: color .2s; }
+.v2-disclosure > summary::-webkit-details-marker { display: none; }
+.v2-disclosure > summary::before { content: "\203A"; font-size: 15px; line-height: 1; transition: transform .2s; }
+.v2-disclosure[open] > summary::before { transform: rotate(90deg); }
+.v2-disclosure > summary:hover, .v2-disclosure[open] > summary { color: #eef3fa; }
+.v2-disclosure > summary:focus-visible { outline: 2px solid #59d8ff; outline-offset: 3px; border-radius: 4px; }
