@@ -26,7 +26,7 @@ https://github.com/user-attachments/assets/3767b6c6-6625-468a-ad43-69343770521d
 
 ## Stack
 
-- **Frontend:** React + TypeScript, Tailwind CSS, Recharts, Radix UI
+- **Frontend:** React + TypeScript, Tailwind CSS, TanStack Query, wouter, Radix UI primitives, Three.js; charts are hand-drawn SVG/canvas
 - **Backend:** Express + TypeScript, yahoo-finance2
 - **Build:** Vite, tsx
 - **Tests:** Vitest
@@ -45,18 +45,25 @@ The dev server starts on `http://localhost:3000` with hot reload. The Express ba
 
 ### Production (GitHub Pages)
 
-Production runs as a fully static site — no server needed. A GitHub Action fetches market data daily before market open, pre-computes all scores, and deploys to GitHub Pages.
+Production runs as a fully static site — no server needed. The "Refresh Market Data & Deploy" workflow (`.github/workflows/refresh.yml`) fetches market data, pre-computes all scores, and deploys to GitHub Pages. It runs on three triggers:
+
+- **Schedule:** 09:00 SGT Tue–Sat (01:00 UTC, i.e. the evening after each US session), after the [relative-strength](https://github.com/lssee003/relative-strength) pipeline commits its ~07:55 SGT stock RS data
+- **EP scan push:** any push to `client/public/data/ep/**` on `main`, so the pre-market EP scan (~08:45 ET) triggers a fresh pre-open build
+- **Manual:** `workflow_dispatch`
 
 ```
-GitHub Action (9:15 AM ET, Mon–Fri)
-  → Fetch Yahoo Finance data (quotes, breadth, RS)
-  → Fetch Google Sheets breadth data (4% burst, quarterly breadth)
-  → Compute scores → write JSON
-  → Build static site → deploy to GitHub Pages
+GitHub Action
+  → script/refresh.ts
+      → Yahoo Finance: quotes, breadth, sector/ETF RS (10/25/50/90-day lookbacks)
+      → Google Sheets: 4% burst, quarterly/monthly breadth
+      → lssee003/relative-strength CSVs: stock & industry RS ratings
+      → Compute scores → write JSON to client/public/data/
+  → script/build-static.ts → deploy dist/public to GitHub Pages
 
 User visits site
   → React app loads
-  → Reads pre-computed /data/dashboard.json, /data/rs.json, /data/sheets.json
+  → Reads pre-computed /data/dashboard.json, rs-{10,25,50,90}.json,
+    sheets.json, rs-stocks.json, ep/latest.json
   → No polling, no server
 ```
 
@@ -71,7 +78,7 @@ npm run build:static   # Build client-only static site to dist/public/
 
 1. Push to GitHub
 2. Go to repo **Settings → Pages → Source → GitHub Actions**
-3. Manually trigger the "Refresh Market Data & Deploy" workflow, or wait for the next weekday 9:15 AM ET run
+3. Manually trigger the "Refresh Market Data & Deploy" workflow, or wait for the next scheduled run
 
 ## Scripts
 
@@ -82,16 +89,18 @@ npm run build:static   # Build client-only static site to dist/public/
 | `npm start` | Run server production build |
 | `npm run refresh` | Fetch market data and write static JSON files |
 | `npm run build:static` | Build client-only for GitHub Pages |
-| `npm test` | Run tests |
-| `npm run test:watch` | Run tests in watch mode |
+| `npm run check` | Type-check with `tsc` |
+| `npm test` | Run unit tests (offline; skips the live breadth snapshot test) |
+| `npm run test:watch` | Run unit tests in watch mode |
+| `npm run test:live` | Run the breadth snapshot test against live Yahoo data |
 
 ## Environment
 
 | Variable | Dev | Prod | Effect |
 |----------|-----|------|--------|
-| `VITE_DATA_MODE` | `api` | `static` | `api`: fetch from Express. `static`: fetch from `/data/*.json`, no polling |
+| `VITE_DATA_MODE` | unset | `static` | unset: fetch from the Express `/api/*` routes. `static`: fetch from `/data/*.json`, no polling |
 
-Set via `.env.development` and `.env.production` (read by Vite at build time).
+No `.env` file is needed: `script/build-static.ts` injects `VITE_DATA_MODE=static` at build time, and the dev server leaves it unset.
 
 ## Features
 
@@ -110,7 +119,7 @@ The default UI (`client/src/v2/`) is a dark financial terminal with six pages: *
   - **List** view: Leaders / Laggards panels, plus a table with RS histogram, RS Pulse and lookback return
   - **Rotation** view: a Relative Rotation Graph with 7-session trails and Leading / Improving / Weakening / Lagging groups
   - Benchmark (SPY / RSP / IWM), window (10 / 25 / 50 / 90-day), universe filter and search
-- **Stocks**: IBD-style RS-percentile ranking across the full ~5,900-stock US market
+- **Stocks**: IBD-style RS-percentile ranking across the full ~5,900-stock US market, computed daily by [lssee003/relative-strength](https://github.com/lssee003/relative-strength) and read from its CSV output
   - Stocks or Industries view
   - RS ≥ 70 / 80 / 90, market cap ≥, volume ≥ and sector filters
   - Ticker / industry search, 1M / 3M / 6M RS, % off 52-week high
@@ -168,7 +177,7 @@ Configured in `server/sheetsData.ts` via `SHEET_ID` and `GID` constants. The she
 
 ### Caching
 
-Google Sheets data is cached for **4 hours** server-side, consistent with the breadth metrics cache.
+The sheet is not cached: the dev server fetches it on each `/api/sheets` request, and production reads the `sheets.json` snapshot written by `npm run refresh`. (The Yahoo-derived breadth metrics in `server/breadthData.ts` are cached for 4 hours.)
 
 ### Conditional formatting (classic Market Breadth tab)
 
