@@ -16,12 +16,12 @@ const CRIT: [string, string, string, number | null][] = [
   ["C1", "Catalyst", "Catalyst magnitude", 1],
   ["C2", "Forward", "Forward visibility", 1],
   ["C3", "Neglect", "Neglected 6+ months", 2],
-  ["C4", "Volume", "Record volume", 1],
+  ["C4", "Volume", "Volume (pre-open proxy)", 0.5],
   ["C5", "Float", "Float", 1],
   ["C6", "Short", "Short interest", 1.5],
   ["C7", "Funds", "Fund ownership", 1],
   ["C8", "Theme", "Hot theme (group-confirmed)", 0.5],
-  ["C9", "Close", "Close near EP-day high", null],
+  ["C9", "Close", "Close near EP-day high (scored after the open)", null],
 ];
 const CRIT_NAME: Record<string, string> = Object.fromEntries(CRIT.map((c) => [c[0], c[2]]));
 const CRIT_MAX: Record<string, number | null> = Object.fromEntries(CRIT.map((c) => [c[0], c[3]]));
@@ -32,7 +32,7 @@ const TRAPS: Record<number, string> = {
 };
 
 /** Plain-English summary of what the agent does, for readers who don't know the method */
-const ABOUT = "An AI agent runs this scan every trading morning before the US open. It hunts for episodic pivots: stocks gapping up on news big enough to re-rate them. It first checks whether the market is friendly to these setups, then scores every gapper against nine criteria and nine known traps. Every number comes from a live source (TradingView, SEC filings, Yahoo), and each run lists its sources and any failed checks at the bottom.";
+const ABOUT = "An AI agent runs this scan every trading morning before the US open. It hunts for episodic pivots: stocks gapping up on news big enough to re-rate them. It first checks whether the market is friendly to these setups, then scores every gapper against eight criteria and nine known traps. The ninth, where the stock closes against its high, is only known after the open and is not part of this scan. Every number comes from a live source (TradingView, SEC filings, Yahoo), and each run lists its sources and any failed checks at the bottom.";
 
 const KILL_SIGNAL = "Kill signal: a close below the pre-market entry price carries a 62% historical reversal rate.";
 
@@ -58,7 +58,7 @@ export default function EPScanV2() {
     return (
       <div data-screen-label="EP scan" style={{ display: "flex", flexDirection: "column", gap: 24, paddingTop: 10 }}>
         <PageHead meta="Pre-market EP scan" italic="Episodic" after="pivots" />
-        <p style={para}>No scan has been published yet. The pre-market scan posts here each trading day before the US open: the market environment first, then every gapper scored against the nine EP criteria.</p>
+        <p style={para}>No scan has been published yet. The pre-market scan posts here each trading day before the US open: the market environment first, then every gapper scored against the eight premarket EP criteria.</p>
       </div>
     );
   }
@@ -330,8 +330,8 @@ function Board({ scan }: { scan: EpScan }) {
         <Key swatch={{ background: "rgba(255,194,74,.24)", border: "1px solid rgba(255,194,74,.55)" }}>Partial</Key>
         <Key swatch={{ background: "rgba(150,190,255,.05)" }}>0, not met</Key>
         <Key swatch={{ border: "1px dashed rgba(255,194,74,.6)" }}>? unverified, scores 0</Key>
-        <Key swatch={{ border: "1px dashed rgba(89,216,255,.5)" }}>TBD, confirmed after the open</Key>
-        <span>Neglect scores up to 2, Short up to 1.5, Theme up to 0.5, the rest up to 1. Pass needs 6.3 of {scan.max_score}.</span>
+        <Key swatch={{ border: "1px dashed rgba(89,216,255,.5)" }}>Close: scored after the open, not in this scan</Key>
+        <span>Neglect scores up to 2, Short up to 1.5, Volume up to 0.5 (premarket proxy), Theme up to 0.5, the rest up to 1. Pass needs {scan.pass_min ?? 5.4} of {scan.max_score}.</span>
       </div>
       {scan.cross_check && <p style={{ ...para, fontSize: 12.5, color: SOFT, maxWidth: "110ch" }}><span style={{ color: TEXT }}>Screen cross-check. </span>{scan.cross_check}</p>}
     </section>
